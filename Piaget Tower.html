@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Piaget Tower</title>
+<style>
+:root{--bg:#eef2f7;--fg:#1c2733;--card:#fff;--muted:#6b7a8c;--block:#fff;--bd:#9fb0c4;--ground:#8a97a6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141a22;--fg:#e8eef5;--card:#1e2732;--muted:#8fa0b3;--block:#263241;--bd:#49607a;--ground:#4a5663}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{position:relative;height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column}
+#hud{padding:10px 14px 6px;flex:none}
+#q{font-weight:700;font-size:14px}
+#row{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin:2px 0 6px}
+#bar{height:12px;border-radius:6px;background:var(--card);border:1px solid var(--bd);overflow:hidden}
+#fill{height:100%;width:100%;background:#2fb344;transition:width .25s,background .25s}
+#stage{position:relative;flex:1;overflow:hidden}
+#tower{position:absolute;left:0;right:0;bottom:36px;display:flex;flex-direction:column-reverse;align-items:center;transition:transform .3s ease}
+.blk{width:230px;height:32px;flex:none;border:2px solid var(--bd);background:var(--block);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;text-align:center;line-height:1.1;padding:0 6px;margin-top:-2px}
+.blk.in{animation:drop .25s ease-out}
+@keyframes drop{from{transform:translateY(-30px);opacity:.3}}
+#ground{position:absolute;left:0;right:0;bottom:0;height:36px;background:var(--ground)}
+#fall{position:absolute;left:50%;margin-left:-125px;width:250px;min-height:46px;padding:6px 10px;border:2px solid #3b82f6;background:var(--card);border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+#toast{position:absolute;left:12px;right:12px;top:8px;padding:8px 10px;border-radius:8px;font-size:13px;text-align:center;background:var(--card);border:2px solid #e03a3a;opacity:0;transition:opacity .2s;pointer-events:none;z-index:3}
+#btns{display:flex;gap:10px;padding:10px 14px 6px;flex:none}
+.btn{flex:1;padding:18px 6px;font-size:16px;font-weight:700;border:0;border-radius:12px;color:#fff;touch-action:manipulation}
+#yes{background:#2fb344}#no{background:#e03a3a}
+.btn:active{filter:brightness(.85)}
+#foot{font-size:10px;color:var(--muted);text-align:center;padding:0 14px 8px}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:none}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:var(--bg);z-index:5}
+.screen h1{font-size:38px;margin:0 0 8px}
+.screen .sub{max-width:320px;font-size:14px;margin-bottom:14px;line-height:1.4}
+.screen small{max-width:340px;color:var(--muted);font-size:12px;line-height:1.4;margin-bottom:26px}
+.start{padding:16px 34px;font-size:18px;font-weight:700;border:0;border-radius:12px;background:#3b82f6;color:#fff}
+#over{background:rgba(10,14,20,.0);color:#fff;display:none;z-index:6;pointer-events:none;transition:background 1s}
+#over.show{background:rgba(10,14,20,.85);pointer-events:auto}
+#over .box{opacity:0;transition:opacity 1s}
+#over.show .box{opacity:1}
+#over p{white-space:pre-line;line-height:1.5;margin:0 0 20px;font-size:16px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div id="q">Passt diese Maßnahme zu Piagets Ansatz?</div>
+    <div id="row"><span id="sc">Steine: 0</span><span id="sp">Tempo: 1,0x</span><span id="hs">Highscore: 0</span></div>
+    <div id="bar"><div id="fill"></div></div>
+  </div>
+  <div id="stage">
+    <div id="toast"></div>
+    <div id="tower"></div>
+    <div id="ground"></div>
+    <div id="fall"></div>
+    <canvas id="cv"></canvas>
+  </div>
+  <div id="btns">
+    <button class="btn" id="yes">✅ PASST</button>
+    <button class="btn" id="no">❌ PASST NICHT</button>
+  </div>
+  <div id="foot">Inhalte aus frei zugänglichen Internetquellen, nicht aus den Unterrichtsmaterialien.</div>
+  <div class="screen" id="startScr">
+    <h1>Piaget Tower</h1>
+    <div class="sub">Welche Erziehungsmaßnahmen passen zu Jean Piagets Entwicklungspsychologie? Stapele die passenden auf deinen Turm. Die Steine fallen immer schneller!</div>
+    <small>Dieses Minispiel behandelt die Entwicklungspsychologie nach Jean Piaget. Die dargestellten Inhalte stammen aus frei zugänglichen Internetquellen und nicht aus den Materialien des Unterrichts. Sie dienen nur dem Lernen und können vom Unterricht abweichen.</small>
+    <button class="start" id="startBtn">Spiel starten</button>
+  </div>
+  <div class="screen" id="over">
+    <div class="box">
+      <h1 style="font-size:28px">Der Turm ist eingestürzt.</h1>
+      <p id="overTxt"></p>
+      <button class="start" id="again">Nochmal spielen</button>
+    </div>
+  </div>
+</div>
+<script>
+// [Maßnahme, passt zu Piaget?, kurze Begründung]
+const POOL=[
+["Altersgerechte Rätsel stellen",1,"Aufgaben passen zur Denkstufe"],
+["Mitsprache erlauben",1,"Aktive Beteiligung fördert Lernen"],
+["Selbst ausprobieren lassen",1,"Lernen durch eigenes Handeln"],
+["Offene Fragen stellen",1,"Regt eigenes Nachdenken an"],
+["Mit konkretem Material arbeiten",1,"Kinder lernen zuerst anschaulich"],
+["Fehler als Lernchance sehen",1,"Fehler lösen Akkommodation aus"],
+["Zum Experimentieren ermutigen",1,"Entdeckendes Lernen"],
+["Freies Spiel ermöglichen",1,"Spiel ist Motor der Entwicklung"],
+["Zum Kind: „Was meinst du, warum?“",1,"Fördert eigene Erklärungen"],
+["Auf den Entwicklungsstand achten",1,"Stufen bestimmen das Verstehen"],
+["Gruppenarbeit mit Gleichaltrigen",1,"Perspektivwechsel durch Austausch"],
+["Kind eigene Lösungswege finden lassen",1,"Selbstständiges Konstruieren"],
+["Neugier unterstützen",1,"Erkundung treibt Lernen an"],
+["Aufgaben schrittweise schwerer machen",1,"Passende Herausforderung"],
+["Kind Dinge selbst entdecken lassen",1,"Wissen wird aktiv aufgebaut"],
+["Rollenspiele anbieten",1,"Fördert symbolisches Denken"],
+["Bei Denkfehlern nachfragen statt korrigieren",1,"Kognitive Konflikte nutzen"],
+["Kleine Aufgaben zum Selbstmachen geben",1,"Eigenständigkeit stärkt Lernen"],
+["Reale Gegenstände zum Vergleichen geben",1,"Konkrete Erfahrung bildet Begriffe"],
+["Ruhig Zeit zum Nachdenken lassen",1,"Verarbeitung braucht Zeit"],
+["Kind in Entscheidungen einbeziehen",1,"Fördert Autonomie"],
+["Spielzeug zum Bauen und Sortieren anbieten",1,"Fördert Ordnen und Klassifizieren"],
+["Auf Kinderfragen geduldig eingehen",1,"Unterstützt Weltverständnis"],
+["Verschiedene Sinneserfahrungen ermöglichen",1,"Sensomotorisches Lernen"],
+["Kind anschreien",0,"Blockiert Neugier und Erkunden"],
+["Eigenständigkeit verhindern",0,"Lernen braucht eigenes Tun"],
+["Fertige Lösungen vorsagen",0,"Kind konstruiert Wissen nicht selbst"],
+["Reines Auswendiglernen verlangen",0,"Verstehen statt Pauken"],
+["Abstrakte Theorie für Kleinkinder",0,"Überfordert die Denkstufe"],
+["Neugierige Fragen abwürgen",0,"Hemmt Erkundung"],
+["Kind für Fehler bestrafen",0,"Fehler sind Lernschritte"],
+["Alles für das Kind erledigen",0,"Nimmt Lernerfahrungen weg"],
+["Experimentieren verbieten",0,"Entdeckendes Lernen entfällt"],
+["Nur Frontalunterricht ohne Aktivität",0,"Passive Aufnahme genügt nicht"],
+["Kind mit Älteren vergleichen",0,"Ignoriert eigenen Entwicklungsstand"],
+["Frühes Drillen von Schulstoff",0,"Entwicklung lässt sich nicht erzwingen"],
+["Kein Mitspracherecht geben",0,"Beteiligung fehlt"],
+["Kind auslachen bei falscher Antwort",0,"Entmutigt das Denken"],
+["Kind nie Fehler machen lassen",0,"Keine kognitiven Konflikte möglich"],
+["Spielen als Zeitverschwendung ansehen",0,"Spiel fördert Entwicklung"],
+["Nur Erwachsenenlogik erklären",0,"Kind denkt anders"],
+["Aufgaben weit über dem Entwicklungsstand",0,"Überforderung statt Passung"],
+["Kind zum Stillsitzen zwingen",0,"Handeln ist zum Lernen nötig"],
+["Eigene Ideen des Kindes ignorieren",0,"Eigenaktivität wird gebremst"],
+["Keine Materialien zum Anfassen geben",0,"Konkrete Erfahrung fehlt"],
+["Nur Lob für richtige Antworten",0,"Prozess und Denken zählen mehr"],
+["Kind bei jeder Aufgabe anleiten",0,"Verhindert selbstständiges Denken"],
+["Kind nicht mit Gleichaltrigen spielen lassen",0,"Austausch fördert Perspektivwechsel"]
+];
+const $=id=>document.getElementById(id);
+const BH=30,HIGH="piagetHighscore";
+let score,stab,blocks,answered,cur,fy,active,last,high=0,tilt=0,ended=false,speed;
+try{high=+localStorage.getItem(HIGH)||0}catch(e){}
+$("hs").textContent="Highscore: "+high;
+
+function calcSpeed(){return Math.min(14,1.0*Math.pow(1.13,answered))} // stark steigend
+function stageH(){return $("stage").clientHeight}
+function camY(){return Math.max(0,blocks*BH-stageH()*0.4)}
+function topY(){return stageH()-36-blocks*BH+camY()}
+function newBlock(){
+  cur=POOL[Math.floor(Math.random()*POOL.length)];
+  $("fall").textContent=cur[0];$("fall").style.display="flex";
+  fy=-60;active=true;speed=calcSpeed();update();
+}
+function update(){
+  $("sc").textContent="Steine: "+score;
+  $("sp").textContent="Tempo: "+calcSpeed().toFixed(1).replace(".",",")+"x";
+  const f=$("fill");f.style.width=Math.max(0,stab)+"%";
+  f.style.background=stab>=70?"#2fb344":stab>=30?"#e8b800":"#e03a3a";
+}
+let tt;
+function toast(t){const e=$("toast");e.textContent=t;e.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>e.style.opacity=0,1800)}
+function answer(passt){
+  if(!active||ended)return;
+  active=false;$("fall").style.display="none";
+  const ok=passt===null?false:(cur[1]===1)===passt;
+  const el=document.createElement("div");
+  el.className="blk in";el.textContent=cur[0];
+  answered++;
+  if(ok){score++;stab=Math.min(100,stab+3)}
+  else{
+    stab-=15;tilt=tilt>0?-3:3;
+    el.style.transform="rotate("+tilt+"deg) translateX("+(tilt*3)+"px)";
+    el.style.borderColor="#e03a3a";
+    toast(passt===null?"Zu langsam! ":(cur[1]?"Das passt: ":"Das passt nicht: ")+cur[2]);
+  }
+  $("tower").appendChild(el);blocks++;
+  $("tower").style.transform="translateY("+camY()+"px)";
+  update();
+  if(stab<=0){setTimeout(collapse,300);return}
+  setTimeout(newBlock,300);
+}
+function loop(t){
+  if(ended)return;
+  const dt=Math.min(40,t-(last||t))/16.67;last=t;
+  if(active){
+    fy+=speed*dt;
+    $("fall").style.transform="translateY("+fy+"px)";
+    if(fy>=topY()-48)answer(null);
+  }
+  requestAnimationFrame(loop);
+}
+function start(){
+  score=0;stab=100;blocks=0;answered=0;tilt=0;ended=false;active=false;last=0;
+  $("tower").innerHTML="";$("tower").style.transform="";$("tower").style.display="flex";
+  $("cv").style.display="none";$("over").classList.remove("show");$("over").style.display="none";
+  $("startScr").style.display="none";
+  update();newBlock();requestAnimationFrame(loop);
+}
+// Einsturz startet automatisch
+function collapse(){
+  ended=true;active=false;$("fall").style.display="none";
+  if(score>high){high=score;try{localStorage.setItem(HIGH,high)}catch(e){}}
+  $("hs").textContent="Highscore: "+high;
+  const cv=$("cv"),st=$("stage");
+  cv.width=st.clientWidth;cv.height=st.clientHeight;cv.style.display="block";
+  const ctx=cv.getContext("2d");
+  const n=Math.min(Math.max(blocks,1),150),gy=cv.height-36;
+  const rects=[];
+  for(let i=0;i<n;i++)rects.push({x:cv.width/2,y:gy-15*(n-i),w:120,h:15,vx:0,vy:0,r:0,vr:0});
+  $("tower").style.display="none";
+  const dark=matchMedia("(prefers-color-scheme: dark)").matches;
+  const grey=dark?"#6b7a8c":"#9aa5b1";
+  const ground=getComputedStyle(document.documentElement).getPropertyValue("--ground");
+  let t0=null,boom=false,shown=false;
+  $("overTxt").textContent="Steine:\n"+score+"\n\nHighscore:\n"+high;
+  $("over").style.display="flex";
+  function frame(t){
+    if(t0===null)t0=t;
+    const e=t-t0;
+    if(e>1500){
+      if(!boom){boom=true;rects.forEach(r=>{r.vx=Math.random()*16-8;r.vy=-(5+Math.random()*10);r.vr=Math.random()*20-10})}
+      rects.forEach(r=>{r.vy+=0.5;r.x+=r.vx;r.y+=r.vy;r.r+=r.vr});
+    }
+    if(e>3000&&!shown){shown=true;$("over").classList.add("show")}
+    ctx.clearRect(0,0,cv.width,cv.height);
+    ctx.fillStyle=ground;ctx.fillRect(0,gy,cv.width,36);
+    ctx.fillStyle=grey;
+    rects.forEach(r=>{ctx.save();ctx.translate(r.x,r.y+r.h/2);ctx.rotate(r.r*Math.PI/180);ctx.fillRect(-r.w/2,-r.h/2,r.w,r.h-1);ctx.restore()});
+    if(e<8000)requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+$("yes").onclick=()=>answer(true);
+$("no").onclick=()=>answer(false);
+$("startBtn").onclick=start;
+$("again").onclick=start;
+addEventListener("keydown",e=>{if(e.key==="ArrowLeft")answer(true);if(e.key==="ArrowRight")answer(false)});
+</script>
+</body>
+</html>
